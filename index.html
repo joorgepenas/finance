@@ -41,7 +41,7 @@ button,input,select{font:inherit;color:inherit}
 .btn{border:0;border-radius:99px;padding:10px 18px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
 .btn.l{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:18px;padding:4px 8px}
-input,select{width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);margin-top:8px}
+input,select{width:100%;font-size:16px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);margin-top:8px}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}
 nav div{display:flex;max-width:560px;width:100%;align-items:center;justify-content:space-around}
 nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mut);text-decoration:none;padding:6px 10px;border-radius:14px}
@@ -54,7 +54,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .seg button.on{background:var(--hero);color:var(--heroink)}
 #st{position:fixed;top:calc(env(safe-area-inset-top,0px) + 4px);left:0;right:0;text-align:center;font-size:12px;color:var(--mut);pointer-events:none}
 [hidden]{display:none!important}
-input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;min-height:46px;line-height:1.2;text-align:left}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;min-height:46px;line-height:1.2;text-align:left}
 input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .empty{color:var(--mut);text-align:center;padding:22px 8px}
 </style>
@@ -70,6 +70,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 <a href="#metas" data-v="metas">🎯<span>Metas</span></a>
 <a href="#deudas" data-v="deudas">💳<span>Deudas</span></a>
 </div></nav>
+<dialog id="cfd"><div id="cft" style="font-weight:700;font-size:18px"></div><div id="cfx" class="lbl" style="margin-top:6px"></div><div style="display:flex;gap:8px;margin-top:18px"><button type="button" class="btn l" id="cfn" style="flex:1">No</button><button type="button" class="btn" id="cfy" style="flex:1">Sí, eliminar</button></div></dialog>
 <dialog id="dlg"><form method="dialog" id="f" onsubmit="return false">
 <h2 style="font-size:22px">Nuevo movimiento</h2>
 <div class="seg" style="margin-top:12px"><button type="button" data-t="e" class="on">Gasto</button><button type="button" data-t="i">Ingreso</button></div>
@@ -171,16 +172,18 @@ function tcSec(){
 function render(){var v=view();document.getElementById('app').innerHTML='<div class="top"><div><small>Hola,</small><h1>'+esc(U||'')+'</h1></div><div style="text-align:right"><small>'+MES[now.getMonth()]+' '+now.getFullYear()+'</small><br><button class="x" id="out" style="font-size:13px">Salir</button></div></div>'+({inicio:inicio,movimientos:movs,metas:metas,deudas:deudas})[v]();
  document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.v===v)})}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+var cfAct=null;
+function ask(t,x,fn){cfAct=fn;document.getElementById('cft').textContent=t;document.getElementById('cfx').textContent=x||'';document.getElementById('cfd').showModal()}
 function id(){return Date.now()+Math.floor(Math.random()*1000)}
 document.addEventListener('click',function(e){var t=e.target,cm=t.closest&&t.closest('[data-mes]');if(cm){sel=cm.dataset.mes;render();return}var ct=t.closest&&t.closest('[data-tc]');if(ct){selTc=ct.dataset.tc;render();return}var D=t.dataset||{};
- if(D.del){S.movs=S.movs.filter(function(x){return x.id!=D.del})}
- else if(D.delg){S.goals=S.goals.filter(function(x){return x.id!=D.delg})}
- else if(D.deld){S.debts=S.debts.filter(function(x){return x.id!=D.deld})}
+ if(D.del){var mv=S.movs.filter(function(x){return x.id==D.del})[0];if(!mv)return;ask('¿Está seguro de que desea eliminar este '+(mv.t==='i'?'ingreso':'gasto')+'?',mv.c+' · '+m(mv.a)+' · '+mv.d,function(){S.movs=S.movs.filter(function(x){return x.id!=D.del});save();render()});return}
+ else if(D.delg){var gl=S.goals.filter(function(x){return x.id==D.delg})[0];if(!gl)return;ask('¿Está seguro de que desea eliminar esta meta?',gl.name,function(){S.goals=S.goals.filter(function(x){return x.id!=D.delg});save();render()});return}
+ else if(D.deld){var db2=S.debts.filter(function(x){return x.id==D.deld})[0];if(!db2)return;ask('¿Está seguro de que desea eliminar esta deuda?',db2.name,function(){S.debts=S.debts.filter(function(x){return x.id!=D.deld});save();render()});return}
  else if(D.addg){var v=parseFloat(document.getElementById('g'+D.addg).value);if(!(v>0))return;S.goals.forEach(function(g){if(g.id==D.addg)g.saved+=v})}
  else if(D.payd){var v2=parseFloat(document.getElementById('d'+D.payd).value);if(!(v2>0))return;S.debts.forEach(function(g){if(g.id==D.payd)g.paid=Math.min(g.total,g.paid+v2)})}
  else if(t.id==='gs'){var n=document.getElementById('gn').value.trim(),a=parseFloat(document.getElementById('gt').value);if(!n||!(a>0))return;S.goals.push({id:id(),name:n,target:a,saved:0})}
  else if(t.id==='ds'){var n2=document.getElementById('dn').value.trim(),a2=parseFloat(document.getElementById('dt').value);if(!n2||!(a2>0))return;S.debts.push({id:id(),name:n2,total:a2,paid:0})}
- else if(D.deltc){S.tc=S.tc.filter(function(x){return x.id!=D.deltc})}
+ else if(D.deltc){var tq=S.tc.filter(function(x){return x.id==D.deltc})[0];if(!tq)return;ask('¿Está seguro de que desea eliminar este consumo de la tarjeta?',tq.n+' · '+m(tq.a)+' · '+tq.d,function(){S.tc=S.tc.filter(function(x){return x.id!=D.deltc});save();render()});return}
  else if(t.id==='ts'){var tn=document.getElementById('tn').value.trim(),ta=parseFloat(document.getElementById('ta').value);if(!tn||!(ta>0))return;S.tc.push({id:id(),n:tn,a:ta,d:document.getElementById('tf').value||today(),p:''})}
  else if(D.paytc){var pk=D.paytc,pd=S.tc.filter(function(x){return !x.p&&mk(x.d)===pk}),pt=pd.reduce(function(a,x){return a+x.a},0),td=document.getElementById('tpd').value||today(),pm=MES[+pk.slice(5)-1];if(!pd.length||!confirm('¿Pagar '+pm+' ('+m(pt)+') con fecha '+td+'?'))return;pd.forEach(function(x){x.p=td});S.movs.push({id:id(),t:'e',a:pt,c:'Tarjeta de crédito',n:'Pago de tarjeta de crédito · '+pm,d:td})}
  else if(t.id==='out'){logout();return}
@@ -192,6 +195,9 @@ function cats(){mc.innerHTML=allCats(type).map(function(c){return '<option>'+esc
 document.getElementById('add').onclick=function(){document.getElementById('md').value=today();document.getElementById('mm').value='';document.getElementById('mn').value='';cats();dlg.showModal()};
 document.querySelectorAll('.seg button').forEach(function(b){b.onclick=function(){type=b.dataset.t;cats()}});
 mc.onchange=function(){var mx=document.getElementById('mx');mx.hidden=mc.value!=='__new';if(!mx.hidden)mx.focus()};
+document.getElementById('cfn').onclick=function(){cfAct=null;document.getElementById('cfd').close()};
+document.getElementById('cfy').onclick=function(){var f=cfAct;cfAct=null;document.getElementById('cfd').close();if(f)f()};
+document.getElementById('cfd').addEventListener('close',function(){cfAct=null});
 document.getElementById('cx').onclick=function(){dlg.close()};
 document.getElementById('sv').onclick=function(){var a=parseFloat(document.getElementById('mm').value);if(!(a>0)){document.getElementById('mm').focus();return}
  var cv=mc.value==='__new'?document.getElementById('mx').value.trim():mc.value;if(!cv){document.getElementById('mx').focus();return}
