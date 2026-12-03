@@ -1,2 +1,2 @@
 # misfinanzas
-finanzas 1.0.3
+finanzas 1.0.4
