@@ -61,11 +61,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;min-height:46px;line-height:1.2;text-align:left}
 input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .cnt{font-variant-numeric:tabular-nums}
+.xr{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:24px;line-height:1;cursor:pointer;padding:0}
 .empty{color:var(--mut);text-align:center;padding:22px 8px}
 </style>
 </head>
 <body>
-<div id="lg" hidden><form id="lf" class="card" style="max-width:420px;margin:12vh auto 0"><h1 id="lh" style="font-size:26px">Iniciar sesión</h1><input id="lu" autocomplete="username" placeholder="Usuario" required><input id="lp" type="password" autocomplete="current-password" placeholder="Clave" required><input id="lc" type="password" autocomplete="new-password" placeholder="Repita la clave" hidden><input id="li" placeholder="Código de invitación" hidden><label class="lbl" style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="lk" type="checkbox" style="width:auto;margin:0"> Mantener sesión en este dispositivo</label><div id="lm" role="alert" style="color:var(--exp);min-height:22px;margin:8px 0"></div><button class="btn" id="ls" type="submit" style="width:100%">Entrar</button><button type="button" class="x" id="lt" style="width:100%;margin-top:8px;font-size:14px">¿No tiene cuenta? Regístrese</button></form></div>
+<div id="lg" hidden><form id="lf" class="card" style="max-width:420px;margin:12vh auto 0"><h1 id="lh" style="font-size:26px">Iniciar sesión</h1><input id="lu" autocomplete="username" placeholder="Usuario" required><input id="lp" type="password" autocomplete="current-password" placeholder="Clave" required><input id="lc" type="password" autocomplete="new-password" placeholder="Repita la clave" hidden><input id="li" placeholder="Código de invitación" hidden><input id="ltel" inputmode="tel" placeholder="Teléfono con prefijo (+51…)" value="+51" hidden><label class="lbl" style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="lk" type="checkbox" style="width:auto;margin:0"> Mantener sesión en este dispositivo</label><div id="lm" role="alert" style="color:var(--exp);min-height:22px;margin:8px 0"></div><button class="btn" id="ls" type="submit" style="width:100%">Entrar</button><button type="button" class="x" id="lt" style="width:100%;margin-top:8px;font-size:14px">¿No tiene cuenta? Regístrese</button><button type="button" class="x" data-act="fg" style="width:100%;margin-top:4px;font-size:14px">Olvidé mi contraseña</button></form></div>
 <div id="app"></div>
 <div id="st" role="status"></div>
 <nav hidden><div>
@@ -75,6 +76,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 <a href="#metas" data-v="metas">🎯<span>Metas</span></a>
 <a href="#deudas" data-v="deudas">💳<span>Deudas</span></a>
 </div></nav>
+<dialog id="pn"><div id="pnb"></div></dialog>
 <dialog id="cfd"><div id="cft" style="font-weight:700;font-size:18px"></div><div id="cfx" class="lbl" style="margin-top:6px"></div><div style="display:flex;gap:8px;margin-top:18px"><button type="button" class="btn l" id="cfn" style="flex:1">No</button><button type="button" class="btn" id="cfy" style="flex:1">Sí, eliminar</button></div></dialog>
 <dialog id="dlg"><form method="dialog" id="f" onsubmit="return false">
 <h2 style="font-size:22px">Nuevo movimiento</h2>
@@ -92,7 +94,7 @@ var S={movs:[],goals:[],debts:[]},type='e';
 /* ===== CONFIGURACIÓN: pegue aquí la URL de su Apps Script ===== */
 var API_URL='https://script.google.com/macros/s/AKfycbyNAdbgLFUn8m4oqNpyNntHwks7bXF-_wcUxAW1JJkMabTy3gGKLvNsfEg9Lcx18brnsw/exec';
 /* ============================================================== */
-var ready=false,tm=null,U=null,P=null;
+var ready=false,tm=null,U=null,P=null,ROL='',TEL='',pendKey=null,FU='',UL=[];
 var stT=null;
 function st(t,fijo){var e=document.getElementById('st');if(!e)return;e.textContent=t;clearTimeout(stT);if(t&&!fijo)stT=setTimeout(function(){e.textContent=''},3000)}
 function norm(){['movs','goals','debts','tc'].forEach(function(k){S[k]=S[k]||[]});
@@ -112,11 +114,11 @@ function login(u,p,keep,silent){
  st('Entrando…');
  api({action:'load',usuario:u,clave:p}).then(function(d){
   if(d.error){st('');clearSes();showLogin(silent?'':'Usuario o clave incorrectos.');return}
-  U=d.usuario;P=p;S={movs:d.movs,goals:d.goals,debts:d.debts,tc:d.tc||[]};norm();ready=true;sel=cur;selTc=cur;fromZero=true;
+  U=d.usuario;P=p;ROL=d.rol||'';TEL=d.telefono||'';S={movs:d.movs,goals:d.goals,debts:d.debts,tc:d.tc||[]};norm();ready=true;sel=cur;selTc=cur;fromZero=true;
   try{(keep?localStorage:sessionStorage).setItem('finanzas-sesion',JSON.stringify({u:u,p:p}))}catch(e){}
-  document.getElementById('lg').hidden=true;document.querySelector('nav').hidden=false;render();st('Sincronizado con base de datos')})
+  document.getElementById('lg').hidden=true;document.querySelector('nav').hidden=false;render();st('Sincronizado con base de datos');if(pendKey)showKey()})
  .catch(function(){st('');showLogin('No se pudo conectar. Revise su internet o la URL del script.')})}
-function logout(){clearSes();S={movs:[],goals:[],debts:[]};showLogin('');st('')}
+function logout(){clearSes();ROL='';S={movs:[],goals:[],debts:[]};showLogin('');st('')}
 function start(){var raw=null,keep=false;
  try{raw=localStorage.getItem('finanzas-sesion');keep=!!raw;if(!raw)raw=sessionStorage.getItem('finanzas-sesion')}catch(e){}
  if(raw){try{var c=JSON.parse(raw);login(c.u,c.p,keep,true);return}catch(e){}}
@@ -172,7 +174,7 @@ function tcSec(){
    h+='<div style="margin-top:16px"><b>'+mes+' '+k.slice(0,4)+'</b></div>';
    g[k].forEach(function(x){h+='<div class="row"><div><b>'+esc(x.n)+'</b><div class="lbl">'+x.d+'</div></div><div><b>'+m(x.a)+'</b><button class="x" data-deltc="'+x.id+'" aria-label="Eliminar consumo">×</button></div></div>'});
    h+='<button class="btn" data-paytc="'+k+'" style="width:100%;margin-top:10px">Pagar '+mes+' · '+m(t)+'</button>'})}
- h+='</div><div class="card"><b>Nueva deuda Tarjeta de crédito</b><input id="tn" placeholder="¿A qué se debe?"><input id="ta" type="number" inputmode="decimal" min="0" placeholder="Monto (S/)"><label class="lbl" for="tf" style="display:block;margin-top:8px">Fecha del consumo</label><input id="tf" type="date" value="'+today()+'"><button class="btn" id="ts" style="margin-top:10px">Registrar</button></div>';
+ h+='</div><div class="card"><b>Nueva deuda Tarjeta de crédito</b><input id="tn" placeholder="¿A qué se debe?"><input id="ta" type="number" inputmode="decimal" min="0" placeholder="Monto (S/)"><label class="lbl" for="tf" style="display:block;margin-top:8px">Fecha del consumo</label><input id="tf" type="date" value="'+today()+'"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:10px"><button class="btn" id="ts">Registrar</button><button type="button" class="btn l" id="tnext">Siguiente ciclo</button></div></div>';
  return h}
 var lastN={},animReady=false,rafN=null,fromZero=false;
 function animNums(){
@@ -186,13 +188,13 @@ function animNums(){
  if(!items.length)return;var t0=null;
  function step(t){if(t0===null)t0=t;var go=false;items.forEach(function(it){var k=Math.min(1,(t-t0)/it.dur);it.e.textContent=m(k<1?Math.round(it.from+(it.to-it.from)*(1-Math.pow(1-k,3))):it.to);if(k<1)go=true});if(go)rafN=requestAnimationFrame(step)}
  rafN=requestAnimationFrame(step)}
-function render(){var v=view();document.getElementById('app').innerHTML='<div class="top"><div><small>Hola,</small><h1>'+esc(U||'')+'</h1></div><div style="text-align:right"><small>'+MES[now.getMonth()]+' '+now.getFullYear()+'</small><br><button class="x" id="out" style="font-size:13px">Salir</button></div></div>'+({inicio:inicio,movimientos:movs,metas:metas,deudas:deudas})[v]();
+function render(){var v=view();document.getElementById('app').innerHTML='<div class="top"><div><small>Hola,</small><h1>'+esc(U||'')+'</h1></div><div style="display:flex;align-items:center;gap:10px"><div style="text-align:right"><small>'+MES[now.getMonth()]+' '+now.getFullYear()+'</small><br><small style="color:var(--ink);font-weight:700">Peña Finance</small></div><button type="button" class="xr" data-act="gear" aria-label="Ajustes" style="width:42px;height:42px;font-size:20px">⚙️</button></div></div>'+({inicio:inicio,movimientos:movs,metas:metas,deudas:deudas})[v]();
  document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.v===v)});animNums()}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 var cfAct=null;
-function ask(t,x,fn){cfAct=fn;document.getElementById('cft').textContent=t;document.getElementById('cfx').textContent=x||'';document.getElementById('cfd').showModal()}
+function ask(t,x,fn,lab){cfAct=fn;document.getElementById('cfy').textContent=lab||'Sí, eliminar';document.getElementById('cft').textContent=t;document.getElementById('cfx').textContent=x||'';document.getElementById('cfd').showModal()}
 function id(){return Date.now()+Math.floor(Math.random()*1000)}
-document.addEventListener('click',function(e){var t=e.target,cm=t.closest&&t.closest('[data-mes]');if(cm){sel=cm.dataset.mes;render();return}var ct=t.closest&&t.closest('[data-tc]');if(ct){selTc=ct.dataset.tc;render();return}var D=t.dataset||{};
+document.addEventListener('click',function(e){var t=e.target,cm=t.closest&&t.closest('[data-mes]');if(cm){sel=cm.dataset.mes;render();return}var A=t.closest&&t.closest('[data-act]');if(A){act(A.dataset.act,A.dataset);return}var ct=t.closest&&t.closest('[data-tc]');if(ct){selTc=ct.dataset.tc;render();return}var D=t.dataset||{};
  if(D.del){var mv=S.movs.filter(function(x){return x.id==D.del})[0];if(!mv)return;ask('¿Está seguro de que desea eliminar este '+(mv.t==='i'?'ingreso':'gasto')+'?',mv.c+' · '+m(mv.a)+' · '+mv.d,function(){S.movs=S.movs.filter(function(x){return x.id!=D.del});save();render()});return}
  else if(D.delg){var gl=S.goals.filter(function(x){return x.id==D.delg})[0];if(!gl)return;ask('¿Está seguro de que desea eliminar esta meta?',gl.name,function(){S.goals=S.goals.filter(function(x){return x.id!=D.delg});save();render()});return}
  else if(D.deld){var db2=S.debts.filter(function(x){return x.id==D.deld})[0];if(!db2)return;ask('¿Está seguro de que desea eliminar esta deuda?',db2.name,function(){S.debts=S.debts.filter(function(x){return x.id!=D.deld});save();render()});return}
@@ -203,6 +205,7 @@ document.addEventListener('click',function(e){var t=e.target,cm=t.closest&&t.clo
  else if(D.deltc){var tq=S.tc.filter(function(x){return x.id==D.deltc})[0];if(!tq)return;ask('¿Está seguro de que desea eliminar este consumo de la tarjeta?',tq.n+' · '+m(tq.a)+' · '+tq.d,function(){S.tc=S.tc.filter(function(x){return x.id!=D.deltc});save();render()});return}
  else if(t.id==='ts'){var tn=document.getElementById('tn').value.trim(),ta=parseFloat(document.getElementById('ta').value);if(!tn||!(ta>0))return;S.tc.push({id:id(),n:tn,a:ta,d:document.getElementById('tf').value||today(),p:''})}
  else if(D.paytc){var pk=D.paytc,pd=S.tc.filter(function(x){return !x.p&&mk(x.d)===pk}),pt=pd.reduce(function(a,x){return a+x.a},0),td=document.getElementById('tpd').value||today(),pm=MES[+pk.slice(5)-1];if(!pd.length||!confirm('¿Pagar '+pm+' ('+m(pt)+') con fecha '+td+'?'))return;pd.forEach(function(x){x.p=td});S.movs.push({id:id(),t:'e',a:pt,c:'Tarjeta de crédito',n:'Pago de tarjeta de crédito · '+pm,d:td})}
+ else if(t.id==='tnext'){var tf=document.getElementById('tf'),q=(tf.value||today()).split('-').map(Number),nd=new Date(q[0],q[1],1),dm=new Date(q[0],q[1]+1,0).getDate(),dy=Math.min(q[2],dm);tf.value=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0')+'-'+String(dy).padStart(2,'0');return}
  else if(t.id==='out'){logout();return}
  else return;
  save();render()});
@@ -220,18 +223,54 @@ document.getElementById('sv').onclick=function(){var a=parseFloat(document.getEl
  var cv=mc.value==='__new'?document.getElementById('mx').value.trim():mc.value;if(!cv){document.getElementById('mx').focus();return}
  S.movs.push({id:id(),t:type,a:a,c:cv,n:document.getElementById('mn').value.trim(),d:document.getElementById('md').value||today()});save();dlg.close();render()};
 window.addEventListener('hashchange',function(){if(ready){if(view()==='inicio'){sel=cur;selTc=cur;fromZero=true}render()}});
+var WA='51999987334';
+function pn(h){var d=el('pn');el('pnb').innerHTML=h+'<div id="pmsg" role="status" style="min-height:22px;margin-top:10px;text-align:center"></div><div style="text-align:center;margin-top:6px"><button type="button" class="xr" data-act="close" aria-label="Cerrar">×</button></div>';if(!d.open)d.showModal()}
+function pm(t,ok){var e=el('pmsg');if(e){e.textContent=t;e.style.color=ok?'var(--inc)':'var(--exp)'}}
+function cp(t,msg){try{navigator.clipboard.writeText(t).then(function(){pm(msg,1)},function(){pm('No se pudo copiar',0)})}catch(e){pm('No se pudo copiar',0)}}
+function B(a,t,x){return '<button type="button" class="btn l" style="width:100%;margin-bottom:8px" data-act="'+a+'"'+(x||'')+'>'+t+'</button>'}
+function H(t){return '<h2 style="font-size:22px;margin-bottom:12px">'+t+'</h2>'}
+function showKey(){pn(H('Su clave de seguridad')+'<div class="lbl">Guárdela en un lugar seguro: la necesitará si olvida su contraseña.</div><div class="val" style="margin:14px 0;letter-spacing:1px">'+esc(pendKey)+'</div><button type="button" class="btn" style="width:100%" data-act="cpk">Copiar clave</button>')}
+function ulist(q){var l=UL.filter(function(u){return u.usuario.indexOf(q)>=0});return l.length?l.map(function(u){return '<button type="button" class="row" style="width:100%;background:none;border:0;cursor:pointer;text-align:left" data-act="usr" data-u="'+esc(u.usuario)+'"><b>'+esc(u.usuario)+'</b><span class="lbl">'+esc(u.telefono)+(u.rol==='admin'?' · admin':'')+'</span></button>'}).join(''):'<div class="empty">Sin resultados</div>'}
+function ask2(t1,t2,x2,lab,fn){ask(t1,'',function(){ask(t2,x2,fn,lab)},'Sí, continuar')}
+function act(a,d){
+ if(a==='close'){el('pn').close();pendKey=null;return}
+ if(a==='gear'){pn(H('Ajustes')+B('acc','Mi cuenta')+(ROL==='admin'?B('users','Usuarios'):'')+B('out','Cerrar sesión')+'<div class="lbl" style="text-align:center">Peña Finance v1.1.0</div>');return}
+ if(a==='out'){el('pn').close();logout();return}
+ if(a==='acc'){pn(H('Mi cuenta')+B('data','Actualizar datos')+B('pw','Cambiar contraseña')+B('mykey','Copiar clave de seguridad')+B('del','Eliminar cuenta'));return}
+ if(a==='data'){pn(H('Actualizar datos')+'<div class="lbl">Usuario</div><input value="'+esc(U)+'" disabled><div class="lbl" style="margin-top:10px">Teléfono (con prefijo)</div><input id="pt" inputmode="tel" value="'+esc(TEL)+'"><button type="button" class="btn" style="width:100%;margin-top:12px" data-act="savephone">Guardar</button>');return}
+ if(a==='savephone'){var t=el('pt').value.replace(/[\s-]/g,'');if(!/^\+\d{8,15}$/.test(t)){pm('Teléfono no válido (ej. +51999999999).');return}
+  api({action:'phone',usuario:U,clave:P,telefono:t}).then(function(r){if(r.ok){TEL=t;pm('Teléfono actualizado.',1)}else pm('No se pudo actualizar.')}).catch(function(){pm('Sin conexión.')});return}
+ if(a==='pw'){pn(H('Cambiar contraseña')+'<input id="p0" type="password" placeholder="Contraseña actual" autocomplete="current-password"><input id="p1" type="password" placeholder="Nueva contraseña" autocomplete="new-password"><input id="p2" type="password" placeholder="Repita la nueva contraseña" autocomplete="new-password"><button type="button" class="btn" style="width:100%;margin-top:12px" data-act="savepw">Guardar contraseña</button>');return}
+ if(a==='savepw'){var n=el('p1').value;if(n.length<6){pm('La nueva contraseña debe tener al menos 6 caracteres.');return}if(n!==el('p2').value){pm('Las contraseñas nuevas no coinciden.');return}
+  api({action:'changepw',usuario:U,clave:el('p0').value,nueva:n}).then(function(r){if(r.ok){P=n;try{var k=localStorage.getItem('finanzas-sesion')?localStorage:sessionStorage;if(k.getItem('finanzas-sesion'))k.setItem('finanzas-sesion',JSON.stringify({u:U,p:n}))}catch(e){}pm('Contraseña actualizada.',1)}else pm(r.error==='credenciales'?'La contraseña actual no es correcta.':'No se pudo cambiar.')}).catch(function(){pm('Sin conexión.')});return}
+ if(a==='mykey'){api({action:'mykey',usuario:U,clave:P}).then(function(r){if(r.clave)cp(r.clave,'Clave de seguridad copiada.');else pm('Aún no tiene clave de seguridad: pídala a soporte.')});return}
+ if(a==='cpk'){cp(pendKey,'Clave copiada.');return}
+ if(a==='del'){ask2('¿Está seguro de que desea eliminar su cuenta?','Al borrar su cuenta se perderán todos sus datos','Confirme para eliminar su cuenta.','Sí, eliminar cuenta',function(){api({action:'deleteme',usuario:U,clave:P}).then(function(r){if(r.ok){el('pn').close();logout();st('Cuenta eliminada',1)}else pm(r.error==='ultimoadmin'?'Es el único administrador: nombre a otro antes de eliminar su cuenta.':'No se pudo eliminar.')})});return}
+ if(a==='users'){api({action:'users',usuario:U,clave:P}).then(function(r){if(r.error){pm('No autorizado.');return}UL=r.users;pn(H('Usuarios')+'<input id="us" placeholder="Buscar usuario"><div id="ul" style="max-height:50vh;overflow:auto;margin-top:8px">'+ulist('')+'</div>')});return}
+ if(a==='usr'){var us=UL.filter(function(x){return x.usuario===d.u})[0];if(!us)return;pn(H(esc(us.usuario))+'<div class="lbl">Número de teléfono</div><div style="margin-bottom:14px">'+esc(us.telefono||'—')+(us.rol==='admin'?' · Administrador':'')+'</div>'+B('ukey','Copiar clave de seguridad del usuario',' data-u="'+esc(us.usuario)+'"')+(us.rol!=='admin'?B('uadm','Convertir en administrador',' data-u="'+esc(us.usuario)+'"'):'')+(us.usuario!==U?B('udel','Eliminar cuenta',' data-u="'+esc(us.usuario)+'"'):'')+B('users','← Volver a la lista'));return}
+ if(a==='ukey'){api({action:'admin_key',usuario:U,clave:P,objetivo:d.u}).then(function(r){if(r.clave)cp('Hola '+d.u+' tu clave de seguridad es: '+r.clave,'Mensaje copiado.');else pm('Ese usuario aún no tiene clave de seguridad.')});return}
+ if(a==='uadm'){ask2('¿Está seguro de que desea convertir a '+d.u+' en administrador?','El usuario tendrá acceso a todos los usuarios de la base de datos','Confirme si aún desea convertirlo en administrador.','Sí, convertir',function(){api({action:'promote',usuario:U,clave:P,objetivo:d.u}).then(function(r){if(r.ok)act('users');else pm('No se pudo cambiar.')})});return}
+ if(a==='udel'){ask2('¿Está seguro de que desea eliminar la cuenta de '+d.u+'?','Al borrarla se perderán todos sus datos','Confirme para eliminar la cuenta.','Sí, eliminar cuenta',function(){api({action:'deluser',usuario:U,clave:P,objetivo:d.u}).then(function(r){if(r.ok)act('users');else pm('No se pudo eliminar.')})});return}
+ if(a==='fg'){pn(H('Olvidé mi contraseña')+'<input id="fu" placeholder="Usuario" autocomplete="username"><input id="fk" placeholder="Clave de seguridad"><input id="fn" type="password" placeholder="Nueva contraseña" autocomplete="new-password"><input id="fr" type="password" placeholder="Repita la nueva contraseña" autocomplete="new-password"><button type="button" class="btn" style="width:100%;margin-top:12px" data-act="dofg">Cambiar contraseña</button><button type="button" class="x" style="width:100%;margin-top:8px;font-size:14px" data-act="fgk">Olvidé mi clave de seguridad</button>');return}
+ if(a==='dofg'){var fu=el('fu').value.trim(),fn=el('fn').value;if(!fu||!el('fk').value.trim()){pm('Escriba su usuario y su clave de seguridad.');return}if(fn.length<6){pm('La nueva contraseña debe tener al menos 6 caracteres.');return}if(fn!==el('fr').value){pm('Las contraseñas no coinciden.');return}
+  api({action:'resetpw',usuario:fu,claveSeguridad:el('fk').value.trim(),nueva:fn}).then(function(r){if(r.ok){pm('Contraseña cambiada. Ya puede iniciar sesión.',1);setTimeout(function(){el('pn').close();el('lu').value=fu;el('lp').value=''},1500)}else pm(r.error==='bloqueado'?'Demasiados intentos. Espere 15 minutos o contacte a soporte.':'Usuario o clave de seguridad incorrectos.')}).catch(function(){pm('Sin conexión.')});return}
+ if(a==='fgk'){FU=(el('fu')||{value:''}).value.trim();if(!FU){pm('Escriba primero su usuario.');return}pn(H('Contactar con soporte')+'<div class="lbl" style="margin-bottom:14px">Le enviaremos su mensaje por WhatsApp para que soporte le proporcione su clave de seguridad.</div><button type="button" class="btn" style="width:100%" data-act="wa">Contactar con soporte</button>');return}
+ if(a==='wa'){window.open('https://wa.me/'+WA+'?text='+encodeURIComponent('Hola, soy usuario de Peña Finance y olvidé mi contraseña 😬.\nMi usuario es: '+FU+' y también olvidé mi clave de seguridad.\n¿Podría proporcionarme mi clave de seguridad, por favor? 🙏'),'_blank');return}
+}
+document.addEventListener('input',function(e){if(e.target.id==='us')el('ul').innerHTML=ulist(e.target.value.trim().toLowerCase())});
 var reg=false;
 function el(i){return document.getElementById(i)}
-function setReg(on){reg=on;el('lc').hidden=!on;el('li').hidden=!on;el('lh').textContent=on?'Crear cuenta':'Iniciar sesión';el('ls').textContent=on?'Crear cuenta':'Entrar';el('lt').textContent=on?'Ya tengo cuenta: iniciar sesión':'¿No tiene cuenta? Regístrese';el('lp').autocomplete=on?'new-password':'current-password';el('lm').textContent=''}
+function setReg(on){reg=on;el('lc').hidden=!on;el('li').hidden=!on;el('ltel').hidden=!on;el('lh').textContent=on?'Crear cuenta':'Iniciar sesión';el('ls').textContent=on?'Crear cuenta':'Entrar';el('lt').textContent=on?'Ya tengo cuenta: iniciar sesión':'¿No tiene cuenta? Regístrese';el('lp').autocomplete=on?'new-password':'current-password';el('lm').textContent=''}
 el('lt').onclick=function(){setReg(!reg)};
 el('lf').onsubmit=function(e){e.preventDefault();var u=el('lu').value.trim(),p=el('lp').value,keep=el('lk').checked;
  if(!reg){login(u,p,keep,false);return}
  if(!API_URL){el('lm').textContent='Falta pegar la URL de Apps Script (API_URL) en el archivo.';return}
  if(p!==el('lc').value){el('lm').textContent='Las dos claves no coinciden.';return}
+ var tel=el('ltel').value.replace(/[\s-]/g,'');if(!/^\+\d{8,15}$/.test(tel)){el('lm').textContent='Escriba su teléfono con prefijo, por ejemplo +51999999999.';return}
  el('lm').textContent='';st('Creando cuenta…');
- api({action:'register',usuario:u,clave:p,codigo:el('li').value.trim()}).then(function(r){st('');
-  if(r.ok){login(u.toLowerCase(),p,keep,false);return}
-  el('lm').textContent={codigo:'Código de invitación incorrecto.',usuario:'Use de 3 a 30 letras minúsculas, números, punto, guion o guion bajo.',clave:'La clave debe tener al menos 6 caracteres.',existe:'Ese usuario ya existe.'}[r.error]||'No se pudo crear la cuenta.'})
+ api({action:'register',usuario:u,clave:p,telefono:tel,codigo:el('li').value.trim()}).then(function(r){st('');
+  if(r.ok){pendKey=r.claveSeguridad;login(u.toLowerCase(),p,keep,false);return}
+  el('lm').textContent={codigo:'Código de invitación incorrecto.',usuario:'Use de 3 a 30 letras minúsculas, números, punto, guion o guion bajo.',clave:'La clave debe tener al menos 6 caracteres.',existe:'Ese usuario ya existe.',telefono:'Teléfono no válido.'}[r.error]||'No se pudo crear la cuenta.'})
  .catch(function(){st('');el('lm').textContent='No se pudo conectar. Revise su internet o la URL del script.'})};
 start();
 </script>
