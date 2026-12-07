@@ -44,12 +44,13 @@ button,input,select{font:inherit;color:inherit}
 .btn.l{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:18px;padding:4px 8px}
 input,select{width:100%;font-size:16px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);margin-top:8px}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}
+nav{position:fixed;left:0;right:0;bottom:0;background:#182322;border-top:1px solid #2a3836;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}
 nav div{display:grid;grid-template-columns:1fr 1fr 64px 1fr 1fr;max-width:560px;width:100%;align-items:center;justify-items:center}
-nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mut);text-decoration:none;padding:6px 2px;border-radius:14px;width:calc(100% - 4px);min-width:0;white-space:nowrap}
+nav a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:#fff;text-decoration:none;padding:6px 2px;border-radius:14px;width:calc(100% - 4px);min-width:0;white-space:nowrap}
 @media (max-width:380px){nav a{font-size:11px}}
 @media (max-width:340px){nav a{font-size:10px;padding:6px 0;width:100%}}
-nav a.on{color:var(--ink);font-weight:700;background:var(--bg)}
+nav a svg{width:24px;height:24px}
+nav a.on{color:#8fd3c8;font-weight:700;background:rgba(255,255,255,.1)}
 nav .plus{width:58px;height:58px;border-radius:50%;background:var(--acc);color:#2a1d00;font-size:30px;border:0;margin-top:-26px;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.25)}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 dialog{border:0;border-radius:26px;padding:20px;width:min(440px,92vw);background:var(--card);color:var(--ink)}
@@ -71,11 +72,11 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 <div id="app"></div>
 <div id="st" role="status"></div>
 <nav hidden><div>
-<a href="#inicio" data-v="inicio">🏠<span>Inicio</span></a>
-<a href="#movimientos" data-v="movimientos">⇄<span>Movimientos</span></a>
+<a href="#inicio" data-v="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Inicio</span></a>
+<a href="#movimientos" data-v="movimientos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 4l3 3-3 3"/><path d="M4 7h16"/><path d="M7 20l-3-3 3-3"/><path d="M20 17H4"/></svg><span>Movimientos</span></a>
 <button class="plus" id="add" aria-label="Añadir movimiento">+</button>
-<a href="#metas" data-v="metas">🎯<span>Metas</span></a>
-<a href="#deudas" data-v="deudas">💳<span>Deudas</span></a>
+<a href="#metas" data-v="metas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Metas</span></a>
+<a href="#deudas" data-v="deudas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/><path d="M7 15h4"/></svg><span>Deudas</span></a>
 </div></nav>
 <dialog id="pn"><div id="pnb"></div></dialog>
 <dialog id="cfd"><div id="cft" style="font-weight:700;font-size:18px"></div><div id="cfx" class="lbl" style="margin-top:6px"></div><div style="display:flex;gap:8px;margin-top:18px"><button type="button" class="btn l" id="cfn" style="flex:1">No</button><button type="button" class="btn" id="cfy" style="flex:1">Sí, eliminar</button></div></dialog>
