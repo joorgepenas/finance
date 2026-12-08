@@ -68,8 +68,10 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 #toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);max-width:90vw;background:var(--exp);color:#fff;font-weight:700;text-align:center;padding:12px 18px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:3000}#toast.on{opacity:1}
 .empty{color:var(--mut);text-align:center;padding:22px 8px}
 
-/* Pull to refresh */
-html,body{overscroll-behavior-y:contain}
+/* Evita el rebote/recarga nativa cuando el navegador admite esta propiedad,
+   sin bloquear el desplazamiento vertical normal del documento. */
+html{overscroll-behavior-y:contain}
+body{overscroll-behavior-y:contain}
 #pullRefresh{position:fixed;z-index:4000;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translate(-50%,-150%);display:flex;align-items:center;gap:9px;padding:9px 15px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;font-weight:700;box-shadow:0 5px 18px rgba(0,0,0,.14);opacity:0;transition:transform .18s ease,opacity .18s ease;pointer-events:none}
 #pullRefresh.show{transform:translate(-50%,0);opacity:1}
 #pullRefresh .spinner{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--hero);border-radius:50%;animation:pullSpin .7s linear infinite}
@@ -122,9 +124,48 @@ function norm(){['movs','goals','debts','tc','gm','dp'].forEach(function(k){S[k]
  S.debts.forEach(function(d){if(d.paid>0&&!S.dp.some(function(x){return x.dd==d.id}))S.dp.push({id:id(),dd:d.id,a:d.paid,f:today(),mv:0})})}
 function api(b){return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)}).then(function(r){return r.json()})}
 function save(){S.goals.forEach(function(g){g.saved=gs(g)});S.debts.forEach(function(d){d.paid=dps(d)});if(ready){clearTimeout(tm);tm=setTimeout(push,600)}}
-function push(){st('Guardando…');
+function push(){tm=null;st('Guardando…');
  api({action:'save',usuario:U,clave:P,data:S}).then(function(r){st(r.ok?'Guardado en base de datos':(r.error?'Sesión no válida: vuelva a entrar':'No se pudo guardar'),!r.ok)})
  .catch(function(){st('Sin conexión: los cambios no se enviaron',true)})}
+
+/* Actualiza los datos sin reiniciar la página ni volver a iniciar sesión. */
+var refreshingData=false;
+function refreshData(){
+ if(!ready||refreshingData)return;
+ refreshingData=true;
+ var indicator=document.getElementById('pullRefresh');
+ var label=document.getElementById('pullRefreshText');
+ var oldY=window.pageYOffset||document.documentElement.scrollTop||0;
+ if(indicator)indicator.classList.add('show');
+ if(label)label.textContent='Actualizando datos…';
+
+ /* Si hay cambios locales aún pendientes, guárdalos antes de consultar el servidor. */
+ var pending=tm!==null;
+ if(pending){clearTimeout(tm);tm=null}
+ var saveFirst=pending
+  ?api({action:'save',usuario:U,clave:P,data:S}).then(function(r){
+    if(!r.ok)throw new Error('No se pudieron guardar los cambios pendientes');
+   })
+  :Promise.resolve();
+
+ saveFirst.then(function(){
+  return api({action:'load',usuario:U,clave:P});
+ }).then(function(d){
+  if(d.error)throw new Error('La sesión no es válida. Vuelva a iniciar sesión.');
+  S={movs:d.movs||[],goals:d.goals||[],debts:d.debts||[],tc:d.tc||[],gm:d.gm||[],dp:d.dp||[]};
+  ROL=d.rol||ROL;TEL=d.telefono||TEL;
+  norm();
+  render();
+  window.scrollTo(0,oldY);
+  st('Datos actualizados');
+ }).catch(function(err){
+  toast(err&&err.message?err.message:'No se pudieron actualizar los datos');
+ }).then(function(){
+  refreshingData=false;
+  if(label)label.textContent='Suelte para actualizar';
+  if(indicator)indicator.classList.remove('show');
+ });
+}
 function clearSes(){try{localStorage.removeItem('finanzas-sesion');sessionStorage.removeItem('finanzas-sesion')}catch(e){}}
 function showLogin(msg){setReg(false);ready=false;U=P=null;document.getElementById('app').innerHTML='';document.querySelector('nav').hidden=true;document.getElementById('lg').hidden=false;document.getElementById('lm').textContent=msg||''}
 function login(u,p,keep,silent){
@@ -314,53 +355,83 @@ el('lf').onsubmit=function(e){e.preventDefault();var u=el('lu').value.trim(),p=e
  .catch(function(){st('');el('lm').textContent='No se pudo conectar. Revise su internet o la URL del script.'})};
 eyes(document);
 
-/* ===== Deslizar hacia abajo para actualizar (Pull to Refresh) ===== */
+/* ===== Pull to Refresh: detección pasiva, sin bloquear el scroll ===== */
 (function(){
-  var startY=0, pulling=false, enabled=false;
+  var startY=0,startX=0,startedAtTop=false;
   var indicator=document.getElementById('pullRefresh');
   var label=document.getElementById('pullRefreshText');
-  var threshold=95;
+  var threshold=85;
 
-  document.addEventListener('touchstart',function(e){
-    if(e.touches.length!==1 || window.scrollY>0 ||
-       document.querySelector('dialog[open]') ||
-       (e.target.closest && e.target.closest('input,textarea,select'))) return;
+  function atTop(){
+    return (window.pageYOffset||document.documentElement.scrollTop||document.body.scrollTop||0)<=1;
+  }
+  function ignored(target){
+    return !!(target&&target.closest&&target.closest(
+      'input,textarea,select,button,[contenteditable="true"],dialog[open]'
+    ));
+  }
+  function hide(){
+    if(indicator)indicator.classList.remove('show');
+    if(label)label.textContent='Deslice hacia abajo para actualizar';
+  }
+
+  /* Ambos eventos son pasivos: nunca cancelamos el gesto nativo del navegador. */
+  window.addEventListener('touchstart',function(e){
+    if(!ready||refreshingData||e.touches.length!==1||ignored(e.target)){
+      startedAtTop=false;return;
+    }
+    startedAtTop=atTop();
     startY=e.touches[0].clientY;
-    pulling=true;
-    enabled=false;
-  },{passive:true});
+    startX=e.touches[0].clientX;
+  },{passive:true,capture:true});
 
-  document.addEventListener('touchmove',function(e){
-    if(!pulling || e.touches.length!==1) return;
-    var distance=e.touches[0].clientY-startY;
-    if(distance>12 && window.scrollY<=0){
-      enabled=true;
-      if(e.cancelable) e.preventDefault();
-      indicator.classList.add('show');
-      label.textContent=distance>=threshold?'Suelte para actualizar':'Deslice para actualizar';
-    }else if(distance<=0){
-      pulling=false;
-      indicator.classList.remove('show');
+  window.addEventListener('touchend',function(e){
+    if(!startedAtTop||!ready||refreshingData||!e.changedTouches.length){
+      startedAtTop=false;return;
     }
-  },{passive:false});
-
-  document.addEventListener('touchend',function(e){
-    if(!pulling) return;
-    var distance=e.changedTouches[0].clientY-startY;
-    pulling=false;
-    if(enabled && distance>=threshold && window.scrollY<=0){
-      label.textContent='Actualizando…';
-      indicator.classList.add('show');
-      window.location.reload();
+    var t=e.changedTouches[0];
+    var dy=t.clientY-startY;
+    var dx=t.clientX-startX;
+    startedAtTop=false;
+    /* Solo un gesto predominantemente vertical, iniciado arriba de todo. */
+    if(dy>=threshold&&dy>Math.abs(dx)*1.2){
+      if(label)label.textContent='Actualizando datos…';
+      if(indicator)indicator.classList.add('show');
+      refreshData();
     }else{
-      indicator.classList.remove('show');
+      hide();
     }
-    enabled=false;
-  },{passive:true});
+  },{passive:true,capture:true});
 
-  document.addEventListener('touchcancel',function(){
-    pulling=false;enabled=false;indicator.classList.remove('show');
-  },{passive:true});
+  window.addEventListener('touchcancel',function(){startedAtTop=false;hide();},{passive:true,capture:true});
+
+  /* Safari en macOS usa eventos wheel del trackpad, no touchstart/touchend.
+     En el borde superior cancelamos únicamente el overscroll hacia arriba
+     para impedir la recarga nativa y convertirlo en actualización de datos. */
+  var wheelPull=0,wheelTimer=null,wheelTriggered=false;
+  window.addEventListener('wheel',function(e){
+    if(!ready||refreshingData||ignored(e.target)){
+      wheelPull=0;clearTimeout(wheelTimer);return;
+    }
+    if(!atTop()||e.deltaY>=0){
+      wheelPull=0;wheelTriggered=false;clearTimeout(wheelTimer);return;
+    }
+    /* Solo se intercepta el gesto que intenta seguir desplazando por encima
+       del inicio. El scroll normal del resto de la página queda intacto. */
+    if(e.cancelable)e.preventDefault();
+    wheelPull+=Math.abs(e.deltaY);
+    if(wheelPull>=70&&!wheelTriggered){
+      wheelTriggered=true;
+      if(label)label.textContent='Suelte para actualizar';
+      if(indicator)indicator.classList.add('show');
+    }
+    clearTimeout(wheelTimer);
+    wheelTimer=setTimeout(function(){
+      var shouldRefresh=wheelTriggered;
+      wheelPull=0;wheelTriggered=false;
+      if(shouldRefresh)refreshData();else hide();
+    },220);
+  },{passive:false,capture:true});
 })();
 /* ================================================================ */
 
