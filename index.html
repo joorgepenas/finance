@@ -67,12 +67,20 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .eye svg{width:22px;height:22px}.eye{display:flex;align-items:center;justify-content:center;color:var(--mut);position:absolute;right:4px;top:0;bottom:0;width:44px;background:none;border:0;font-size:18px;cursor:pointer;padding:0}
 #toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);max-width:90vw;background:var(--exp);color:#fff;font-weight:700;text-align:center;padding:12px 18px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:3000}#toast.on{opacity:1}
 .empty{color:var(--mut);text-align:center;padding:22px 8px}
+
+/* Pull to refresh */
+html,body{overscroll-behavior-y:contain}
+#pullRefresh{position:fixed;z-index:4000;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translate(-50%,-150%);display:flex;align-items:center;gap:9px;padding:9px 15px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;font-weight:700;box-shadow:0 5px 18px rgba(0,0,0,.14);opacity:0;transition:transform .18s ease,opacity .18s ease;pointer-events:none}
+#pullRefresh.show{transform:translate(-50%,0);opacity:1}
+#pullRefresh .spinner{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--hero);border-radius:50%;animation:pullSpin .7s linear infinite}
+@keyframes pullSpin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
 <div id="lg" hidden><form id="lf" class="card" style="max-width:420px;margin:12vh auto 0"><h1 id="lh" style="font-size:26px">Iniciar sesión</h1><input id="ltel" inputmode="tel" autocomplete="tel" placeholder="Teléfono (ej. +51909909909)" hidden><input id="lu" autocomplete="username" placeholder="Usuario" required><input id="lp" type="password" autocomplete="current-password" placeholder="Clave" required><input id="lc" type="password" autocomplete="new-password" placeholder="Repita la clave" hidden><input id="li" placeholder="Código de invitación" hidden><label class="lbl" style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="lk" type="checkbox" style="width:auto;margin:0"> Mantener sesión en este dispositivo</label><div id="lm" role="alert" style="color:var(--exp);min-height:22px;margin:8px 0"></div><button class="btn" id="ls" type="submit" style="width:100%">Entrar</button><button type="button" class="x" id="lt" style="width:100%;margin-top:8px;font-size:14px">¿No tiene cuenta? Regístrese</button><button type="button" class="x" data-act="fg" style="width:100%;margin-top:4px;font-size:14px">Olvidé mi contraseña</button></form></div>
 <div id="app"></div>
 <div id="st" role="status"></div>
+<div id="pullRefresh" role="status" aria-live="polite"><span class="spinner"></span><span id="pullRefreshText">Suelte para actualizar</span></div>
 <div id="toast" role="alert"></div>
 <nav hidden><div>
 <a href="#inicio" data-v="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Inicio</span></a>
@@ -127,7 +135,7 @@ function login(u,p,keep,silent){
   U=d.usuario;P=p;ROL=d.rol||'';TEL=d.telefono||'';S={movs:d.movs,goals:d.goals,debts:d.debts,tc:d.tc||[],gm:d.gm||[],dp:d.dp||[]};norm();ready=true;sel=cur;selTc=cur;fromZero=true;
   try{(keep?localStorage:sessionStorage).setItem('finanzas-sesion',JSON.stringify({u:u,p:p}))}catch(e){}
   document.getElementById('lg').hidden=true;document.querySelector('nav').hidden=false;render();st('Sincronizado con base de datos');if(pendKey)showKey()})
- .catch(function(){st('');showLogin('No se pudo conectar. Revise su internet o la URL del script.')})}
+ .catch(function(){st('');showLogin('No se pudo conectar. Revise su conexión a internet.')})}
 function logout(){clearSes();ROL='';S={movs:[],goals:[],debts:[]};showLogin('');st('')}
 function start(){var raw=null,keep=false;
  try{raw=localStorage.getItem('finanzas-sesion');keep=!!raw;if(!raw)raw=sessionStorage.getItem('finanzas-sesion')}catch(e){}
@@ -305,6 +313,57 @@ el('lf').onsubmit=function(e){e.preventDefault();var u=el('lu').value.trim(),p=e
   el('lm').textContent={codigo:'Código de invitación incorrecto.',usuario:'Usuario no válido: use de 3 a 30 letras, números, punto, guion o guion bajo (sin espacios ni correo electrónico).',clave:'La contraseña no cumple los requisitos: 8+ caracteres, mayúscula, minúscula, número y carácter especial (sin espacios).',existe:'Ese usuario ya existe.',telefono:'Teléfono no válido.'}[r.error]||'No se pudo crear la cuenta.'})
  .catch(function(){st('');el('lm').textContent='No se pudo conectar. Revise su internet o la URL del script.'})};
 eyes(document);
+
+/* ===== Deslizar hacia abajo para actualizar (Pull to Refresh) ===== */
+(function(){
+  var startY=0, pulling=false, enabled=false;
+  var indicator=document.getElementById('pullRefresh');
+  var label=document.getElementById('pullRefreshText');
+  var threshold=95;
+
+  document.addEventListener('touchstart',function(e){
+    if(e.touches.length!==1 || window.scrollY>0 ||
+       document.querySelector('dialog[open]') ||
+       (e.target.closest && e.target.closest('input,textarea,select'))) return;
+    startY=e.touches[0].clientY;
+    pulling=true;
+    enabled=false;
+  },{passive:true});
+
+  document.addEventListener('touchmove',function(e){
+    if(!pulling || e.touches.length!==1) return;
+    var distance=e.touches[0].clientY-startY;
+    if(distance>12 && window.scrollY<=0){
+      enabled=true;
+      if(e.cancelable) e.preventDefault();
+      indicator.classList.add('show');
+      label.textContent=distance>=threshold?'Suelte para actualizar':'Deslice para actualizar';
+    }else if(distance<=0){
+      pulling=false;
+      indicator.classList.remove('show');
+    }
+  },{passive:false});
+
+  document.addEventListener('touchend',function(e){
+    if(!pulling) return;
+    var distance=e.changedTouches[0].clientY-startY;
+    pulling=false;
+    if(enabled && distance>=threshold && window.scrollY<=0){
+      label.textContent='Actualizando…';
+      indicator.classList.add('show');
+      window.location.reload();
+    }else{
+      indicator.classList.remove('show');
+    }
+    enabled=false;
+  },{passive:true});
+
+  document.addEventListener('touchcancel',function(){
+    pulling=false;enabled=false;indicator.classList.remove('show');
+  },{passive:true});
+})();
+/* ================================================================ */
+
 start();
 </script>
 </body>
