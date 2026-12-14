@@ -1,2 +1,2 @@
 # misfinanzas
-finanzas 1.1.1
+finanzas 1.1.2
