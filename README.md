@@ -1,6 +1,6 @@
 # Proyecto Peña Finance 🔥
 
-Este proyecto se encuentra en la versión 1.1.2
+Peña Finance es una herramienta financiera integral. Diseñada para centralizar, organizar y controlar las finanzas de una persona desde un solo lugar.
 
 ## 📘 Requerimientos
 
@@ -38,3 +38,6 @@ Para Instalar en Iphone
 
 * Jorge Peña Sanchez
 
+## 🔢 Version
+
+Este proyecto se encuentra en la versión 1.1.2
