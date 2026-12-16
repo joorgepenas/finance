@@ -19,7 +19,7 @@ Para Usar este proyecto se requiere:
 Para instalar en Android
 
 ```bash
-> Abrir desde chrome la pagina: https://joorgepenas.github.io/finance/
+> Abrir desde Chrome la pagina: https://joorgepenas.github.io/finance/
 > Tocar los 3 puntos verticales que se encuentra al costado de la URL
 > Tocar en: Instalar y crear acceso directo
 > tocar en: Instalar
@@ -28,7 +28,7 @@ Para instalar en Android
 Para Instalar en Iphone
 
 ```bash
-> Abrir desde safari la pagina: https://joorgepenas.github.io/finance/
+> Abrir desde Safari la pagina: https://joorgepenas.github.io/finance/
 > Tocar las triple Barra que se encuentra al costado del url
 > Tocar: compartir
 > Tocar en: Agregar a Inicio 
