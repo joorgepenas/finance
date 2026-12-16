@@ -28,7 +28,7 @@ Para instalar en Android
 Para Instalar en Iphone
 
 ```bash
-> Abrir safari y dirigirse a la pagina: https://joorgepenas.github.io/finance/
+> Abrir desde safari la pagina: https://joorgepenas.github.io/finance/
 > Tocar las triple Barra que se encuentra al costado del url
 > Tocar: compartir
 > Tocar en: Agregar a Inicio 
