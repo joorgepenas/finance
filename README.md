@@ -13,6 +13,7 @@ Para Usar este proyecto se requiere:
 * icon-192.png
 * icon-512.png
 * index.html
+* App Script
 
 ## 📋 Instalación en dispositivos móviles
 
@@ -40,4 +41,4 @@ Para Instalar en Iphone
 
 ## 🔢 Version
 
-Este proyecto se encuentra en la versión 1.1.2
+Este proyecto se encuentra en la versión 1.1.3
