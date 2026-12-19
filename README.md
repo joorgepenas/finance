@@ -13,7 +13,7 @@ Para Usar este proyecto se requiere:
 * icon-192.png
 * icon-512.png
 * index.html
-* App Script
+* Apps Script
 
 ## 📋 Instalación en dispositivos móviles
 
