@@ -14,6 +14,7 @@ Para Usar este proyecto se requiere:
 * icon-512.png
 * index.html
 * Apps Script
+* atajo.jpg
 
 ## 📋 Instalación en dispositivos móviles
 
