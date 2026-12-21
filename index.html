@@ -275,7 +275,7 @@ document.getElementById('sv').onclick=function(){var a=parseFloat(document.getEl
  S.movs.push({id:id(),t:type,a:a,c:cv,n:document.getElementById('mn').value.trim(),d:document.getElementById('md').value||today()});save();dlg.close();render()};
 window.addEventListener('hashchange',function(){if(ready){if(view()==='inicio'){sel=cur;selTc=cur;selK=null;tcTap=false;fromZero=true}render()}});
 var WA='51999987334';
-var ATAJO_URL='';
+var ATAJO_URL='https://www.icloud.com/shortcuts/eacfe151065946158b7139da8ec310fe';
 function pn(h,bk){var d=el('pn');el('pnb').innerHTML=h+'<div id="pmsg" role="status" style="min-height:22px;margin-top:10px;text-align:center"></div>'+(bk?B(bk,'← Volver'):'')+'<div style="text-align:center;margin-top:6px"><button type="button" class="xr" data-act="close" aria-label="Cerrar">×</button></div>';if(!d.open)d.showModal();eyes(el('pnb'))}
 function pm(t,ok){var e=el('pmsg');if(e){e.textContent=t;e.style.color=ok?'var(--inc)':'var(--exp)'}}
 function cp(t,msg){try{navigator.clipboard.writeText(t).then(function(){pm(msg,1)},function(){pm('No se pudo copiar',0)})}catch(e){pm('No se pudo copiar',0)}}
