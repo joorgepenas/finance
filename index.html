@@ -71,6 +71,7 @@ html{overscroll-behavior-y:contain}
 .chip{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:700;margin:0 6px 6px 0}.chip.on{background:var(--hero);color:#fff}
 .pay{width:100%;margin-top:10px;padding:12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}.pay.on{background:var(--hero);color:#fff;border-color:var(--hero)}
 .row>div:first-child{min-width:0;flex:1;overflow-wrap:anywhere}.row>div:last-child{flex:none;white-space:nowrap}
+#pn{max-height:90vh;overflow:auto}
 .empty{color:var(--mut);text-align:center;padding:22px 8px}
 </style>
 </head>
@@ -105,7 +106,7 @@ var S={movs:[],goals:[],debts:[]},type='e';
 /* ===== CONFIGURACIÓN: pegue aquí la URL de su Apps Script ===== */
 var API_URL='https://script.google.com/macros/s/AKfycbyNAdbgLFUn8m4oqNpyNntHwks7bXF-_wcUxAW1JJkMabTy3gGKLvNsfEg9Lcx18brnsw/exec';
 /* ============================================================== */
-var ready=false,tm=null,U=null,P=null,ROL='',TEL='',pendKey=null,FU='',UL=[],goTo=null,dirty=false,selK=null,tcTap=false;
+var ready=false,tm=null,U=null,P=null,ROL='',TEL='',pendKey=null,FU='',UL=[],goTo=null,dirty=false,selK=null,tcTap=false,sid=0;
 var stT=null,tsT=null;
 function toast(t){var e=document.getElementById('toast');if(!e)return;e.textContent=t;e.classList.add('on');clearTimeout(tsT);tsT=setTimeout(function(){e.classList.remove('on')},2000)}
 function st(t,fijo){if(fijo){toast(t);return}var e=document.getElementById('st');if(!e)return;e.textContent=t;clearTimeout(stT);if(t)stT=setTimeout(function(){e.textContent=''},3000)}
@@ -125,7 +126,7 @@ function push(){st('Guardando…');
  api({action:'save',usuario:U,clave:P,data:S}).then(function(r){dirty=false;st(r.ok?'Guardado en base de datos':(r.error?'Sesión no válida: vuelva a entrar':'No se pudo guardar'),!r.ok)})
  .catch(function(){dirty=false;st('Sin conexión: los cambios no se enviaron',true)})}
 function clearSes(){try{localStorage.removeItem('finanzas-sesion');sessionStorage.removeItem('finanzas-sesion')}catch(e){}}
-function showLogin(msg){setReg(false);ready=false;U=P=null;document.getElementById('app').innerHTML='';document.querySelector('nav').hidden=true;document.getElementById('lg').hidden=false;document.getElementById('lm').textContent=msg||''}
+function showLogin(msg){sid++;setReg(false);ready=false;U=P=null;document.getElementById('app').innerHTML='';document.querySelector('nav').hidden=true;document.getElementById('lg').hidden=false;document.getElementById('lm').textContent=msg||''}
 function login(u,p,keep,silent){
  if(!API_URL){showLogin('Falta pegar la URL de Apps Script (API_URL) en el archivo.');return}
  st('Entrando…');
@@ -135,8 +136,8 @@ function login(u,p,keep,silent){
   try{(keep?localStorage:sessionStorage).setItem('finanzas-sesion',JSON.stringify({u:u,p:p}))}catch(e){}
   document.getElementById('lg').hidden=true;document.querySelector('nav').hidden=false;render();st('Sincronizado con base de datos');if(pendKey)showKey()})
  .catch(function(){st('');showLogin('No se pudo conectar. Revise su conexión a internet.')})}
-function refresh(){if(!ready)return;if(dirty){toast('Espere: se están guardando sus cambios');return}st('Actualizando…');
- api({action:'load',usuario:U,clave:P}).then(function(d){if(d.error){toast('Sesión no válida: vuelva a entrar');return}S={movs:d.movs,goals:d.goals,debts:d.debts,tc:d.tc||[],gm:d.gm||[],dp:d.dp||[],cards:d.cards||[]};norm();ROL=d.rol||ROL;TEL=d.telefono||TEL;fromZero=true;render();st('Actualizado')}).catch(function(){toast('Sin conexión: no se pudo actualizar')})}
+function refresh(){if(!ready)return;var my=sid;if(dirty){toast('Espere: se están guardando sus cambios');return}st('Actualizando…');
+ api({action:'load',usuario:U,clave:P}).then(function(d){if(my!==sid||!ready)return;if(d.error){toast('Sesión no válida: vuelva a entrar');return}S={movs:d.movs,goals:d.goals,debts:d.debts,tc:d.tc||[],gm:d.gm||[],dp:d.dp||[],cards:d.cards||[]};norm();ROL=d.rol||ROL;TEL=d.telefono||TEL;fromZero=true;render();st('Actualizado')}).catch(function(){if(my===sid)toast('Sin conexión: no se pudo actualizar')})}
 function logout(){clearSes();ROL='';S={movs:[],goals:[],debts:[]};showLogin('');st('')}
 function start(){var raw=null,keep=false;
  try{raw=localStorage.getItem('finanzas-sesion');keep=!!raw;if(!raw)raw=sessionStorage.getItem('finanzas-sesion')}catch(e){}
@@ -236,7 +237,7 @@ function animNums(){
  if(!items.length)return;var t0=null;
  function step(t){if(t0===null)t0=t;var go=false;items.forEach(function(it){var k=Math.min(1,(t-t0)/it.dur);it.e.textContent=m(k<1?Math.round(it.from+(it.to-it.from)*(1-Math.pow(1-k,3))):it.to);if(k<1)go=true});if(go)rafN=requestAnimationFrame(step)}
  rafN=requestAnimationFrame(step)}
-function render(){var v=view();document.getElementById('app').innerHTML='<div class="top"><div><small>Hola,</small><h1>'+esc(U||'')+'</h1></div><div style="display:flex;align-items:center;gap:10px"><div style="text-align:right"><small>'+MES[now.getMonth()]+' '+now.getFullYear()+'</small><br><small style="color:var(--ink);font-weight:700">Peña Finance</small></div><button type="button" class="xr" data-act="gear" aria-label="Ajustes" style="width:42px;height:42px;background:#182322;color:#fff;border-color:#2a3836;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>'+({inicio:inicio,movimientos:movs,metas:metas,deudas:deudas})[v]();
+function render(){if(!ready)return;var v=view();document.getElementById('app').innerHTML='<div class="top"><div><small>Hola,</small><h1>'+esc(U||'')+'</h1></div><div style="display:flex;align-items:center;gap:10px"><div style="text-align:right"><small>'+MES[now.getMonth()]+' '+now.getFullYear()+'</small><br><small style="color:var(--ink);font-weight:700">Peña Finance</small></div><button type="button" class="xr" data-act="gear" aria-label="Ajustes" style="width:42px;height:42px;background:#182322;color:#fff;border-color:#2a3836;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>'+({inicio:inicio,movimientos:movs,metas:metas,deudas:deudas})[v]();
  document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.v===v)});animNums();if(goTo){var ge=document.getElementById(goTo);goTo=null;if(ge)ge.scrollIntoView()}}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 var cfAct=null;
@@ -274,6 +275,7 @@ document.getElementById('sv').onclick=function(){var a=parseFloat(document.getEl
  S.movs.push({id:id(),t:type,a:a,c:cv,n:document.getElementById('mn').value.trim(),d:document.getElementById('md').value||today()});save();dlg.close();render()};
 window.addEventListener('hashchange',function(){if(ready){if(view()==='inicio'){sel=cur;selTc=cur;selK=null;tcTap=false;fromZero=true}render()}});
 var WA='51999987334';
+var ATAJO_URL='';
 function pn(h,bk){var d=el('pn');el('pnb').innerHTML=h+'<div id="pmsg" role="status" style="min-height:22px;margin-top:10px;text-align:center"></div>'+(bk?B(bk,'← Volver'):'')+'<div style="text-align:center;margin-top:6px"><button type="button" class="xr" data-act="close" aria-label="Cerrar">×</button></div>';if(!d.open)d.showModal();eyes(el('pnb'))}
 function pm(t,ok){var e=el('pmsg');if(e){e.textContent=t;e.style.color=ok?'var(--inc)':'var(--exp)'}}
 function cp(t,msg){try{navigator.clipboard.writeText(t).then(function(){pm(msg,1)},function(){pm('No se pudo copiar',0)})}catch(e){pm('No se pudo copiar',0)}}
@@ -284,7 +286,7 @@ function ulist(q){var l=UL.filter(function(u){return u.usuario.indexOf(q)>=0});r
 function ask2(t1,t2,x2,lab,fn){ask(t1,'',function(){ask(t2,x2,fn,lab)},'Sí, continuar')}
 function act(a,d){
  if(a==='close'){el('pn').close();pendKey=null;return}
- if(a==='gear'){pn(H('Ajustes')+B('acc','Mi cuenta')+(ROL==='admin'?B('users','Usuarios'):'')+B('out','Cerrar sesión')+'<div class="lbl" style="text-align:center">Peña Finance v1.1.3</div>');return}
+ if(a==='gear'){pn(H('Ajustes')+B('acc','Mi cuenta')+(ROL==='admin'?B('users','Usuarios'):'')+B('out','Cerrar sesión')+B('atajo','Agregar atajo de iPhone')+'<div class="lbl" style="text-align:center">Peña Finance v1.1.3</div>');return}
  if(a==='out'){el('pn').close();logout();return}
  if(a==='acc'){pn(H('Mi cuenta')+B('data','Actualizar datos')+B('pw','Cambiar contraseña')+B('mykey','Copiar clave de seguridad')+B('del','Eliminar cuenta'),'gear');return}
  if(a==='data'){pn(H('Actualizar datos')+'<div class="lbl">Usuario</div><input value="'+esc(U)+'" disabled><div class="lbl" style="margin-top:10px">Teléfono (con prefijo)</div><input id="pt" inputmode="tel" value="'+esc(TEL)+'"><button type="button" class="btn" style="width:100%;margin-top:12px" data-act="savephone">Guardar</button>','acc');return}
@@ -301,6 +303,7 @@ function act(a,d){
  if(a==='ukey'){api({action:'admin_key',usuario:U,clave:P,objetivo:d.u}).then(function(r){if(r.clave)cp('Hola '+d.u+' tu clave de seguridad es: '+r.clave,'Mensaje copiado.');else pm('Ese usuario aún no tiene clave de seguridad.')});return}
  if(a==='uadm'){ask2('¿Está seguro de que desea convertir a '+d.u+' en administrador?','El usuario tendrá acceso a todos los usuarios de la base de datos','Confirme si aún desea convertirlo en administrador.','Sí, convertir',function(){api({action:'promote',usuario:U,clave:P,objetivo:d.u}).then(function(r){if(r.ok)act('users');else pm('No se pudo cambiar.')})});return}
  if(a==='udel'){ask2('¿Está seguro de que desea eliminar la cuenta de '+d.u+'?','Al borrarla se perderán todos sus datos','Confirme para eliminar la cuenta.','Sí, eliminar cuenta',function(){api({action:'deluser',usuario:U,clave:P,objetivo:d.u}).then(function(r){if(r.ok){um='Cuenta eliminada';act('users')}else pm('No se pudo eliminar.')})});return}
+ if(a==='atajo'){pn(H('Atajo de iPhone')+'<div class="lbl" style="margin-bottom:10px">Registre gastos e ingresos en segundos, sin abrir la aplicación. Después de descargar el atajo, ábralo, toque «Obtener contenido de URL» y cambie <b style="color:var(--ink)">usuario</b> y <b style="color:var(--ink)">contraseña</b> por los suyos, como en la imagen.</div><img src="atajo.jpg" alt="Dónde escribir el usuario y la contraseña en el atajo" style="width:100%;border-radius:14px;border:1px solid var(--line)"><div class="lbl" style="margin:12px 0">Nota: el atajo solo permite agregar movimientos (gastos e ingresos), igual que el botón +. Para tarjetas, metas o deudas, entre a la aplicación. Su contraseña queda guardada dentro del atajo: no lo comparta.</div>'+(ATAJO_URL?'<a class="btn" href="'+ATAJO_URL+'" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Descargar atajo</a>':'<button type="button" class="btn" disabled style="width:100%;opacity:.5">Enlace del atajo próximamente</button>'),'gear');return}
  if(a==='mtc'){fv=fv?'':'tc';render();return}
  if(a==='cards'){pn(H('Mis tarjetas')+S.cards.map(function(c){return '<div style="display:flex;gap:6px;margin-bottom:8px"><input id="cn'+c.id+'" value="'+esc(c.name)+'" style="margin:0"><button type="button" class="btn l" data-act="cardsave" data-c="'+c.id+'">Guardar</button><button type="button" class="xr" style="width:44px;height:44px;flex:none" data-act="carddel" data-c="'+c.id+'" aria-label="Eliminar tarjeta">×</button></div>'}).join('')+'<div style="display:flex;gap:6px;margin-top:12px"><input id="cnew" placeholder="Nueva tarjeta (ej. BBVA)" style="margin:0"><button type="button" class="btn" data-act="cardadd">Agregar</button></div>');return}
  if(a==='cardadd'){var nn=el('cnew').value.trim();if(!nn){pm('Escriba el nombre de la tarjeta.');return}S.cards.push({id:id(),name:nn});save();render();act('cards');return}
